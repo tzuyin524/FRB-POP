@@ -9,12 +9,21 @@ telescope parameter is fixed to the values below.
 Tsky is frequency dependent: it is read from TSKY_CSV (columns: freq_MHz, Tsky),
 one value per nu_array point (same frequencies as the gain).
 
-Output: DM_percentiles_vs_dish_size.csv
-        columns: dish_size, DM_25, DM_median, DM_75
+Output (in OUT_DIR): DM_percentiles_vs_dish_size.csv
+        columns: dish_size, DM_25, DM_median, DM_75, N_FRB, alpha
+        N_FRB : weighted number of detected FRBs (sum of the per-z weights)
+        alpha : slope of the cumulative logN(>SNR)-logSNR relation, N(>SNR) ~ SNR^alpha,
+                measured on SNR >= SNR_SLOPE_MIN (completeness region only; the
+                detection threshold itself stays at SNR_threshold). Weighted
+                maximum-likelihood power-law slope (Euclidean expectation: -1.5).
+        plus one logN-logSNR plot per dish size: logN_logSNR_D###m.png
 Run:    python dm_vs_dish_size.py            (uses all CPU cores)
 """
 import os
 import time
+import matplotlib
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 from multiprocessing import Pool
@@ -26,7 +35,10 @@ from astropy.cosmology import FlatLambdaCDM
 # Settings
 # ----------------------------------------------------------------------------
 DIAMETERS = np.arange(5, 301, 1)          # 5, 6, ..., 300 m
-OUT_CSV = "DM_percentiles_vs_dish_size.csv"
+OUT_DIR = "/home/thsu/FRB_population/DM_dish_size"
+OUT_CSV = os.path.join(OUT_DIR, "DM_percentiles_vs_dish_size.csv")
+SNR_SLOPE_MIN = 10.0                      # logN-logSNR slope measured for SNR >= this
+MAKE_PLOTS = True
 TSKY_CSV = "/home/thsu/FRB_population/DM_median_Tsky.csv"   # columns: freq_MHz,Tsky
 
 PARAMS = dict(eta=0.7, Trec=22, BW=320e6, nu_cen=1.3e9,
@@ -40,7 +52,6 @@ k_B = 1.38e-23
 c = 3.0e8
 Np = 2
 SNR_threshold = 8
-t_obs = 0.001
 TARGET_DETECTIONS = 10
 BATCH_SIZE = 4096
 MAX_ITER = 10000
@@ -118,7 +129,7 @@ w_scat = 0
 w_samp = P["tsamp"]          # same convention as the notebook
 w_obs = np.sqrt(wi_z ** 2 + w_DM ** 2 + w_scat ** 2 + w_samp ** 2) if USE_SMEARING else wi_z
 z_factor = (1 + z_array) ** (-1 - alpha_intrinsic)
-S_SNR_CONST = np.sqrt(BW_comp * w_obs * Np) / Tsys_nu      # array over frequency
+S_SNR_CONST = np.sqrt(BW_comp * w_obs[:, None] * Np) / Tsys_nu[None, :]   # (n_z, n_freq)
 
 # ----------------------------------------------------------------------------
 def weighted_percentiles(x, w, qs):
@@ -128,8 +139,35 @@ def weighted_percentiles(x, w, qs):
     cw /= w.sum()
     return np.interp(qs, cw, x)
 
+def fit_alpha(snr, w, s0=SNR_SLOPE_MIN):
+    """Weighted MLE slope alpha of N(>S) ~ S^alpha for S >= s0 (alpha is negative)."""
+    m = snr >= s0
+    if m.sum() < 2:
+        return np.nan
+    denom = np.sum(w[m] * np.log(snr[m] / s0))
+    return -w[m].sum() / denom if denom > 0 else np.nan
+
+def plot_lognlogs(D, snr, w, alpha, path):
+    o = np.argsort(snr)[::-1]                    # descending SNR
+    s, n_gt = snr[o], np.cumsum(w[o])            # N(>=SNR)
+    fig, ax = plt.subplots(figsize=(6, 4.5))
+    ax.loglog(s, n_gt, ".", ms=2, color="k", label="simulated")
+    ax.axvline(SNR_SLOPE_MIN, color="gray", ls=":")
+    if np.isfinite(alpha):
+        n0 = n_gt[np.searchsorted(-s, -SNR_SLOPE_MIN, side="right") - 1]
+        x = np.logspace(np.log10(SNR_SLOPE_MIN), np.log10(s.max()), 50)
+        ax.loglog(x, n0 * (x / SNR_SLOPE_MIN) ** alpha, "r-",
+                  label=fr"$\alpha$ = {alpha:.2f} (SNR$\geq${SNR_SLOPE_MIN:g})")
+    ax.set_xlabel("SNR")
+    ax.set_ylabel("N(>SNR)  [weighted]")
+    ax.set_title(f"D = {D} m")
+    ax.legend()
+    fig.tight_layout()
+    fig.savefig(path, dpi=150)
+    plt.close(fig)
+
 def run_one(D):
-    """Return (D, DM25, DM50, DM75) for dish diameter D [m]."""
+    """Return (D, DM25, DM50, DM75, N_FRB, alpha) for dish diameter D [m]."""
     rng = np.random.RandomState(SEED)
     G0 = np.pi * D * D / 4 * P["eta"] / 2.0 / k_B * 1e-26
     coeff = (D ** 2 * 2.355 ** 2) / (2 * 1.22 ** 2 * c ** 2)
@@ -138,10 +176,14 @@ def run_one(D):
     area_deg2 = np.pi * (2.0 * np.degrees(1.22 * (c / nu_min) / D)) ** 2
     sky_frac = area_deg2 / (4.0 * np.pi * (180.0 / np.pi) ** 2)
 
-    S_min = SNR_threshold * Tsys_eff / (G0 * np.sqrt(BW * t_obs * Np))
-    L_min_all = np.clip(S_min * DL ** 2 * z_factor, L_MIN_SCH, L_MAX_SCH)
+    # minimum detectable flux density per redshift, using the observed width w_obs(z)
+    # (intrinsic + DM smearing + sampling) instead of a fixed t_obs
+    S_min = SNR_threshold * Tsys_eff / (G0 * np.sqrt(BW * w_obs * Np))      # (n_z,)
+    # S0 = L / (DL^2 z_factor) * (wi_z / w_obs)  =>  L_min = S_min * DL^2 * z_factor * (w_obs / wi_z)
+    L_min_all = np.clip(S_min * DL ** 2 * z_factor * (w_obs / wi_z), L_MIN_SCH, L_MAX_SCH)
 
     cache, dm_out, w_out = {}, [], []
+    snr_all, wsnr_all = [], []
     for i, z in enumerate(z_array):
         L_min = L_min_all[i]
         # if L_min > 8.952e15:
@@ -151,6 +193,7 @@ def run_one(D):
         sampler = cache[L_min]
 
         n_gen, n_det = 0, 0
+        snr_z = []
         while n_det < TARGET_DETECTIONS and n_gen < MAX_ITER:
             n = min(BATCH_SIZE, MAX_ITER - n_gen)
             theta_b = theta_max * np.sqrt(rng.random_sample(n))
@@ -160,9 +203,10 @@ def run_one(D):
             S_nu = S0[:, None] * nu_scaling[None, :]
             th = np.where(angle_ok, theta_b, 0.0) if USE_BEAM else np.zeros(n)
             G_nu = G0 * np.exp(-coeff * th[:, None] ** 2 * nu_array[None, :] ** 2)
-            snr = (S_nu * G_nu * S_SNR_CONST[None, :]).sum(axis=1) / np.sqrt(n_comp+1)
+            snr = (S_nu * G_nu * S_SNR_CONST[i][None, :]).sum(axis=1) / np.sqrt(n_comp+1)
             hits = np.where(angle_ok & (snr > SNR_threshold))[0]
             need = TARGET_DETECTIONS - n_det
+            snr_z.append(snr[hits[:need]])
             if len(hits) >= need:
                 n_gen += int(hits[need - 1]) + 1
                 n_det = TARGET_DETECTIONS
@@ -174,16 +218,29 @@ def run_one(D):
             rate = n_det / n_gen
             N_ratio = 1.0 - _cdf_interp(L_min)
             n_frb = PSI[i] * VOL_ALLSKY[i] * sky_frac * DT[i] * fscale
+            w_z = rate * N_ratio * n_frb
             dm_out.append(DMs[i])
-            w_out.append(rate * N_ratio * n_frb)
+            w_out.append(w_z)
+            # each of the TARGET_DETECTIONS detected events carries an equal share of w_z
+            snr_all.append(np.concatenate(snr_z))
+            wsnr_all.append(np.full(TARGET_DETECTIONS, w_z / TARGET_DETECTIONS))
 
     if not w_out or sum(w_out) <= 0:
-        return D, np.nan, np.nan, np.nan
+        return D, np.nan, np.nan, np.nan, 0.0, np.nan
     q = weighted_percentiles(np.array(dm_out), np.array(w_out), [0.25, 0.5, 0.75])
-    return D, q[0], q[1], q[2]
+    n_frb_total = float(np.sum(w_out))
+
+    snr_all = np.concatenate(snr_all)
+    wsnr_all = np.concatenate(wsnr_all)
+    alpha = fit_alpha(snr_all, wsnr_all)
+    if MAKE_PLOTS:
+        plot_lognlogs(D, snr_all, wsnr_all, alpha,
+                      os.path.join(OUT_DIR, f"logN_logSNR_D{D:03d}m.png"))
+    return D, q[0], q[1], q[2], n_frb_total, alpha
 
 if __name__ == "__main__":
     t0 = time.time()
+    os.makedirs(OUT_DIR, exist_ok=True)
     nproc = os.cpu_count() or 1
     print(f"Running {len(DIAMETERS)} dish sizes on {nproc} processes ...")
     rows = []
@@ -192,7 +249,7 @@ if __name__ == "__main__":
             rows.append(r)
             if len(rows) % 10 == 0:
                 print(f"  {len(rows)}/{len(DIAMETERS)} done  ({time.time()-t0:.0f}s)", flush=True)
-    df = pd.DataFrame(rows, columns=["dish_size", "DM_25", "DM_median", "DM_75"])
+    df = pd.DataFrame(rows, columns=["dish_size", "DM_25", "DM_median", "DM_75", "N_FRB", "alpha"])
     df["dish_size"] = df["dish_size"].astype(int)
     df.to_csv(OUT_CSV, index=False)
     print(f"Saved {OUT_CSV} in {time.time()-t0:.0f}s")
