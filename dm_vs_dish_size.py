@@ -34,9 +34,10 @@ from astropy.cosmology import FlatLambdaCDM
 # ----------------------------------------------------------------------------
 # Settings
 # ----------------------------------------------------------------------------
-DIAMETERS = np.arange(5, 301, 1)          # 5, 6, ..., 300 m
-OUT_DIR = "/home/thsu/FRB_population/DM_dish_size"
-OUT_CSV = os.path.join(OUT_DIR, "DM_percentiles_vs_dish_size.csv")
+DIAMETERS = np.arange(5, 25, 1)          # 5, 6, ..., 300 m
+# OUT_DIR = "/home/thsu/FRB_population/DM_dish_size"
+OUT_DIR = "/home/thsu/FRB_population/DM_dish_size/lowL_test_25m"
+OUT_CSV = os.path.join(OUT_DIR, "DM_percentiles_vs_dish_size_L*1e11_alpha1.2.csv")
 SNR_SLOPE_MIN = 10.0                      # logN-logSNR slope measured for SNR >= this
 MAKE_PLOTS = True
 TSKY_CSV = "/home/thsu/FRB_population/DM_median_Tsky.csv"   # columns: freq_MHz,Tsky
@@ -58,7 +59,7 @@ MAX_ITER = 10000
 SEED = 42
 
 # luminosity function (Schechter)
-L_STAR, ALPHA_SCH = 1e13, -1.2
+L_STAR, ALPHA_SCH = 1e11, -1.2
 L_MIN_SCH, L_MAX_SCH = 1e6, 1e16
 
 # redshift grid
