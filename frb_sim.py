@@ -45,7 +45,7 @@ except ImportError:                    # older SciPy
 # COMMAND-LINE ARGUMENTS  (python frb_sim.py -h lists them with defaults)
 # ============================================================================
 DEFAULT_OUTDIR = "/home/thsu/FRB_population/DM_distribution_3tel"
-DEFAULT_TSKY = "/home/thsu/FRB_population/DM_median_Tsky_centres.csv"
+DEFAULT_TSKY = "/home/thsu/FRB_population/Beams_Tskys/DM_median_Tsky_centres.csv"
 
 
 def parse_args(argv=None):

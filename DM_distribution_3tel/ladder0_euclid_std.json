@@ -1,0 +1,101 @@
+{
+ "args": {
+  "out": "ladder0_euclid_std",
+  "outdir": "/home/thsu/FRB_population/DM_distribution_3tel",
+  "tel": [
+   "d0",
+   "5d0",
+   "25d0"
+  ],
+  "sfr": "off",
+  "cosmo": "off",
+  "alpha": 0.0,
+  "lstar": 10000000000000.0,
+  "lalpha": -1.2,
+  "lmin": 1000000.0,
+  "lmax": 1e+16,
+  "lf": "std",
+  "lstd": 1000000000000.0,
+  "snr": 8.0,
+  "fscale": 1e-05,
+  "max_iter": 10000,
+  "tsky": "/home/thsu/FRB_population/Beams_Tskys/DM_median_Tsky_centres.csv",
+  "zmin": 0.01,
+  "zmax": 5.0,
+  "dz": 0.001,
+  "seed": 42,
+  "alpha_noise": false,
+  "noise_seed": 123,
+  "no_spectral_index": true,
+  "no_smearing": true,
+  "no_beam": false,
+  "nproc": 3
+ },
+ "summary": {
+  "d0": {
+   "bins_kept": 69,
+   "bins_dropped": 5,
+   "bins_beyond_lf": 0,
+   "dropped_bins_n_frb_upper_bound": 48.58251553339119,
+   "n_frb": 11757.40125615276,
+   "n_frb_sfr_on": 13221.32670854753,
+   "n_frb_sfr_off": 11757.40125615276
+  },
+  "5d0": {
+   "bins_kept": 412,
+   "bins_dropped": 28,
+   "bins_beyond_lf": 0,
+   "dropped_bins_n_frb_upper_bound": 314.5447171874531,
+   "n_frb": 74011.83740498194,
+   "n_frb_sfr_on": 131210.92223162035,
+   "n_frb_sfr_off": 74011.83740498194
+  },
+  "25d0": {
+   "bins_kept": 2661,
+   "bins_dropped": 202,
+   "bins_beyond_lf": 0,
+   "dropped_bins_n_frb_upper_bound": 3676.8847000587084,
+   "n_frb": 655921.8761866849,
+   "n_frb_sfr_on": 4727775.511191049,
+   "n_frb_sfr_off": 655921.8761866849
+  }
+ },
+ "fixed": {
+  "TARGET_DETECTIONS": 10,
+  "BATCH_SIZE": 4096,
+  "LMIN_SAFETY": 0.9,
+  "telescopes": {
+   "d0": {
+    "D": 12,
+    "eta": 0.7,
+    "Trec": 22,
+    "BW": 320000000.0,
+    "nu_cen": 1300000000.0,
+    "n_comp": 16,
+    "n_chan": 2048,
+    "tsamp": 0.0001
+   },
+   "5d0": {
+    "D": 60,
+    "eta": 0.7,
+    "Trec": 22,
+    "BW": 320000000.0,
+    "nu_cen": 1300000000.0,
+    "n_comp": 16,
+    "n_chan": 2048,
+    "tsamp": 0.0001
+   },
+   "25d0": {
+    "D": 300,
+    "eta": 0.7,
+    "Trec": 22,
+    "BW": 320000000.0,
+    "nu_cen": 1300000000.0,
+    "n_comp": 16,
+    "n_chan": 2048,
+    "tsamp": 0.0001
+   }
+  },
+  "cosmology": "FlatLambdaCDM(H0=70, Om0=0.3)"
+ }
+}

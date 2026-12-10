@@ -6,8 +6,20 @@ Ported from DM_comparison_mc_fluence_DM.ipynb (single-dish "d0" branch).
 Only the dish diameter D changes (5, 6, ..., 300 m, step 1 m); every other
 telescope parameter is fixed to the values below.
 
-Tsky is frequency dependent: it is read from TSKY_CSV (columns: freq_MHz, Tsky),
-one value per nu_array point (same frequencies as the gain).
+Tsky is frequency dependent: it is read from TSKY_CSV (columns: freq_MHz, Tsky)
+and taken at the n_comp channel centres (exact lookup when the csv has those
+frequencies, linear interpolation otherwise).
+
+Fixes (same as in frb_sim.py / DM_comparison_mc_3tel.ipynb):
+  bug 3 : the band is n_comp sub-bands of BW/n_comp at the channel centres,
+          S/N summed / sqrt(n_comp)  (was n_comp+1 points incl. band edges,
+          i.e. 17/16 of the real bandwidth).
+  bug 1 : L_min(z) uses exactly the detection loop's on-axis S/N
+          (same sub-bands, per-channel Tsys, spectral shape, w_obs), times
+          LMIN_SAFETY = 0.9, so it never lies above the true threshold.
+  also  : z-bins where L_min is beyond the luminosity function (phi(L) = 0
+          for every L >= L_min) are skipped: they were dropped before too,
+          after 10000 useless draws with NaN luminosities.
 
 Output (in OUT_DIR): DM_percentiles_vs_dish_size.csv
         columns: dish_size, DM_25, DM_median, DM_75, N_FRB, alpha
@@ -34,13 +46,13 @@ from astropy.cosmology import FlatLambdaCDM
 # ----------------------------------------------------------------------------
 # Settings
 # ----------------------------------------------------------------------------
-DIAMETERS = np.arange(5, 25, 1)          # 5, 6, ..., 300 m
-# OUT_DIR = "/home/thsu/FRB_population/DM_dish_size"
-OUT_DIR = "/home/thsu/FRB_population/DM_dish_size/lowL_test_25m"
+DIAMETERS = np.arange(5, 300, 1)          # 5, 6, ..., 300 m
+OUT_DIR = "/home/thsu/FRB_population/DM_dish_size"
+# OUT_DIR = "/home/thsu/FRB_population/DM_dish_size/lowL_test_25m"
 OUT_CSV = os.path.join(OUT_DIR, "DM_percentiles_vs_dish_size_L*1e11_alpha1.2.csv")
 SNR_SLOPE_MIN = 10.0                      # logN-logSNR slope measured for SNR >= this
 MAKE_PLOTS = True
-TSKY_CSV = "/home/thsu/FRB_population/DM_median_Tsky.csv"   # columns: freq_MHz,Tsky
+TSKY_CSV = "/home/thsu/FRB_population/Beams_Tskys/DM_median_Tsky_centres.csv"   # columns: freq_MHz,Tsky (16 channel centres)
 
 PARAMS = dict(eta=0.7, Trec=22, BW=320e6, nu_cen=1.3e9,
               n_comp=16, n_chan=2048, tsamp=1e-4)
@@ -57,6 +69,7 @@ TARGET_DETECTIONS = 10
 BATCH_SIZE = 4096
 MAX_ITER = 10000
 SEED = 42
+LMIN_SAFETY = 0.9                         # L_min set 10% below the exact on-axis threshold
 
 # luminosity function (Schechter)
 L_STAR, ALPHA_SCH = 1e11, -1.2
@@ -102,22 +115,25 @@ nu0 = P["nu_cen"]; BW = P["BW"]; n_comp = P["n_comp"]
 Trec = P["Trec"]
 BW_comp = BW / n_comp
 nu_min = nu0 - BW / 2
-nu_array = np.linspace(nu_min, nu0 + BW / 2, n_comp + 1)   # as in the notebook (n_comp+1 points)
+nu_array = nu_min + (np.arange(n_comp) + 0.5) * BW_comp   # n_comp channel centres (bug-3 fix)
 BW_chan = BW / P["n_chan"]
 freq_powers_scatter = np.array([(nu_min * BW_comp * (i + 1)) ** (-4) for i in range(n_comp)])
 nu_scaling = (nu_array / nu0) ** alpha_intrinsic
 
-# frequency-dependent Tsky, one value per nu_array point (same as the gain)
+# frequency-dependent Tsky at the channel centres (exact when the csv has those
+# frequencies; linear interpolation otherwise, values outside the range clamped)
 _tsky_df = pd.read_csv(TSKY_CSV).sort_values("freq_MHz")
-if len(_tsky_df) == len(nu_array):
-    Tsky_nu = _tsky_df["Tsky"].to_numpy(dtype=float)
-else:   # fall back to interpolating onto nu_array (values outside the range are clamped)
-    Tsky_nu = np.interp(nu_array / 1e6, _tsky_df["freq_MHz"].to_numpy(),
-                        _tsky_df["Tsky"].to_numpy())
-Tsys_nu = Trec + Tsky_nu                                   # (n_comp+1,)
-# effective Tsys (harmonic mean) for the on-axis S_min estimate;
-# equals Trec+Tsky when Tsky is constant
-Tsys_eff = len(Tsys_nu) / np.sum(1.0 / Tsys_nu)
+_tsky_f = _tsky_df["freq_MHz"].to_numpy(dtype=float)
+_tsky_t = _tsky_df["Tsky"].to_numpy(dtype=float)
+if np.any(~np.isfinite(_tsky_t)):
+    raise ValueError(f"{TSKY_CSV}: Tsky column has empty / non-numeric values")
+if len(_tsky_f) != len(nu_array) or not np.allclose(_tsky_f, nu_array / 1e6, rtol=1e-3):
+    print(f"WARNING: {TSKY_CSV} frequencies differ from the channel centres; interpolating")
+Tsky_nu = np.interp(nu_array / 1e6, _tsky_f, _tsky_t)
+Tsys_nu = Trec + Tsky_nu                                   # (n_comp,)
+# on-axis S/N per unit S0, without G0 and sqrt(BW_comp * w_obs * Np):
+# exactly the detection loop's sum over sub-bands / sqrt(n_comp)   (bug-1 fix)
+BAND_SUM = np.sum(nu_scaling / Tsys_nu) / np.sqrt(n_comp)
 
 # per-z observed-width factor (independent of D)
 DMs = 1000.0 * z_array
@@ -177,18 +193,21 @@ def run_one(D):
     area_deg2 = np.pi * (2.0 * np.degrees(1.22 * (c / nu_min) / D)) ** 2
     sky_frac = area_deg2 / (4.0 * np.pi * (180.0 / np.pi) ** 2)
 
-    # minimum detectable flux density per redshift, using the observed width w_obs(z)
-    # (intrinsic + DM smearing + sampling) instead of a fixed t_obs
-    S_min = SNR_threshold * Tsys_eff / (G0 * np.sqrt(BW * w_obs * Np))      # (n_z,)
-    # S0 = L / (DL^2 z_factor) * (wi_z / w_obs)  =>  L_min = S_min * DL^2 * z_factor * (w_obs / wi_z)
-    L_min_all = np.clip(S_min * DL ** 2 * z_factor * (w_obs / wi_z), L_MIN_SCH, L_MAX_SCH)
+    # L_min(z) from the detection loop's own on-axis S/N (bug-1 fix):
+    #   SNR = S0 * G0 * sqrt(BW_comp * w_obs * Np) * BAND_SUM,  S0 = L / (DL^2 z_factor) * (wi_z / w_obs)
+    snr_per_S0 = G0 * np.sqrt(BW_comp * w_obs * Np) * BAND_SUM                 # (n_z,)
+    S0_min = SNR_threshold / snr_per_S0
+    L_min_all = np.clip(LMIN_SAFETY * S0_min * DL ** 2 * z_factor * (w_obs / wi_z),
+                        L_MIN_SCH, L_MAX_SCH)
 
     cache, dm_out, w_out = {}, [], []
     snr_all, wsnr_all = [], []
     for i, z in enumerate(z_array):
         L_min = L_min_all[i]
-        # if L_min > 8.952e15:
-        #     break
+        # beyond the luminosity function: phi(L) = 0 for all L >= L_min, nothing detectable
+        if not np.any(schechter(np.array([L_min, L_MAX_SCH]), L_STAR, ALPHA_SCH) > 0) \
+                or _cdf_interp(L_min) >= 1.0:
+            continue
         if L_min not in cache:
             cache[L_min] = truncated_sampler(L_min)
         sampler = cache[L_min]
@@ -204,7 +223,7 @@ def run_one(D):
             S_nu = S0[:, None] * nu_scaling[None, :]
             th = np.where(angle_ok, theta_b, 0.0) if USE_BEAM else np.zeros(n)
             G_nu = G0 * np.exp(-coeff * th[:, None] ** 2 * nu_array[None, :] ** 2)
-            snr = (S_nu * G_nu * S_SNR_CONST[i][None, :]).sum(axis=1) / np.sqrt(n_comp+1)
+            snr = (S_nu * G_nu * S_SNR_CONST[i][None, :]).sum(axis=1) / np.sqrt(n_comp)
             hits = np.where(angle_ok & (snr > SNR_threshold))[0]
             need = TARGET_DETECTIONS - n_det
             snr_z.append(snr[hits[:need]])
