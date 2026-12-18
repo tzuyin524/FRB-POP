@@ -1,0 +1,50 @@
+python 3.8.20 /fred/oz341/thsu/miniforge3/envs/frbpoppy/bin/python | numpy 1.20.3
+frb_sim: {'out': 'dfa_sim_a0', 'outdir': '/home/thsu/FRB_population/DM_distribution_3tel', 'tel': ['d0', '5d0', '25d0'], 'sfr': 'on', 'cosmo': 'on', 'alpha': 0.0, 'lstar': 10000000000000.0, 'lalpha': -1.2, 'lmin': 1000000.0, 'lmax': 1e+16, 'lf': 'schechter', 'lstd': 1000000000000.0, 'rep_gamma': -1.37, 'rep_gamma_type': 'dlogE', 'rep_emin': 1e+38, 'rep_emax': 8e+39, 'rep_nu': 1250000000.0, 'rep_width': 0.001, 'rep_zsrc': 0.193, 'snr': 8.0, 'fscale': 1e-05, 'max_iter': 100000, 'tsky': '/home/thsu/FRB_population/MeerKat_beams/beam_parameters.csv', 'tsky_fcol': 'freq_MHz', 'tsky_tcol': 'Tsky', 'fmin': 856.0, 'fmax': 1712.0, 'nchan': 4096, 'zmin': 0.01, 'zmax': 5.0, 'dz': 0.001, 'seed': 42, 'alpha_noise': False, 'noise_seed': 123, 'no_spectral_index': False, 'no_smearing': False, 'no_beam': False, 'theta_max_fwhm': 3.24, 'nproc': 3}
+  [d0] z=0.010  n_bin=5.06  (0 s)
+  [5d0] z=0.010  n_bin=0.54  (0 s)
+  [25d0] z=0.010  n_bin=0.0553  (0 s)
+  [d0] z=0.509  n_bin=0.96  (1 s)
+  [5d0] z=0.509  n_bin=18.4  (1 s)
+  [25d0] z=0.509  n_bin=5.83  (1 s)
+  [5d0] z=1.008  n_bin=9.14  (2 s)
+  [d0] z=1.008  n_bin=0.000312  (2 s)
+  [25d0] z=1.008  n_bin=10.8  (2 s)
+  [5d0] z=1.507  n_bin=6.12  (3 s)
+  [25d0] z=1.507  n_bin=10.5  (3 s)
+  [5d0] z=2.006  n_bin=1.39  (4 s)
+  [25d0] z=2.006  n_bin=2.9  (4 s)
+  [5d0] z=2.505  n_bin=0.196  (5 s)
+  [25d0] z=2.505  n_bin=2.11  (5 s)
+  [d0] z=1.507  n_bin=2.5e-08  (5 s)
+  [5d0] z=3.004  n_bin=0.0642  (6 s)
+  [25d0] z=3.004  n_bin=1.26  (6 s)
+  [5d0] z=3.503  n_bin=0.021  (6 s)
+  [25d0] z=3.503  n_bin=0.399  (7 s)
+  [5d0] z=4.002  n_bin=0.00476  (7 s)
+  [25d0] z=4.002  n_bin=0.186  (8 s)
+  [5d0] z=4.501  n_bin=0.00332  (8 s)
+  [25d0] z=4.501  n_bin=0.102  (9 s)
+  [5d0] done: 4990 z-bins kept, 0 dropped (<10 detections in 100000 draws), 0 beyond the LF; n_frb = 23454.62, dropped bins < 0  (9 s)
+  [25d0] done: 4990 z-bins kept, 0 dropped (<10 detections in 100000 draws), 0 beyond the LF; n_frb = 17159.87, dropped bins < 0  (10 s)
+  [d0] z=2.006  n_bin=4.17e-13  (15 s)
+  [d0] done: 1828 z-bins kept, 224 dropped (<10 detections in 100000 draws), 2938 beyond the LF; n_frb = 6195.40, dropped bins < 2.43e-09  (17 s)
+wrote /home/thsu/FRB_population/DM_distribution_3tel/dfa_sim_a0.csv (118080 rows), /home/thsu/FRB_population/DM_distribution_3tel/dfa_sim_a0_zbins.csv and /home/thsu/FRB_population/DM_distribution_3tel/dfa_sim_a0.json
+
++------------------ Job Report: 23895933 (COMPLETED) ------------------+
+| Memory (RAM)  [                    ]  0.0% (0 B peak / 16 GB)        |
+| CPU           [###                 ] 18.9% average                   |
+| Time          [>                   ]  0.1% (0-00:01:16 / 1-00:00:00) |
+|                                                                      |
+| Lustre Filesystem:                                                   |
+|   Path    Total Read    Total Write    Total IOPS                    |
+|   ------  ------------  -------------  ------------                  |
+|   /apps   0 B           0 B            185                           |
+|   /fred   45.5 MB       0 B            3.4 K                         |
+|   /home   28 KB         82 B           7                             |
+|   OS      0 B           0 B            2                             |
+|                                                                      |
+| Warnings:                                                            |
+|   - Too much memory requested                                        |
+|   - CPU usage is low                                                 |
+|   - Too much time requested                                          |
++----------------------------------------------------------------------+

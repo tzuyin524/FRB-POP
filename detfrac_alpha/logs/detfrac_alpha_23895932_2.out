@@ -1,0 +1,36 @@
+python 3.8.20 /fred/oz341/thsu/miniforge3/envs/frbpoppy/bin/python | numpy 1.20.3
+frb_sim: {'out': 'dfa_sim_am2', 'outdir': '/home/thsu/FRB_population/DM_distribution_3tel', 'tel': ['d0', '5d0', '25d0'], 'sfr': 'on', 'cosmo': 'on', 'alpha': -2.0, 'lstar': 10000000000000.0, 'lalpha': -1.2, 'lmin': 1000000.0, 'lmax': 1e+16, 'lf': 'schechter', 'lstd': 1000000000000.0, 'rep_gamma': -1.37, 'rep_gamma_type': 'dlogE', 'rep_emin': 1e+38, 'rep_emax': 8e+39, 'rep_nu': 1250000000.0, 'rep_width': 0.001, 'rep_zsrc': 0.193, 'snr': 8.0, 'fscale': 1e-05, 'max_iter': 100000, 'tsky': '/home/thsu/FRB_population/MeerKat_beams/beam_parameters.csv', 'tsky_fcol': 'freq_MHz', 'tsky_tcol': 'Tsky', 'fmin': 856.0, 'fmax': 1712.0, 'nchan': 4096, 'zmin': 0.01, 'zmax': 5.0, 'dz': 0.001, 'seed': 42, 'alpha_noise': False, 'noise_seed': 123, 'no_spectral_index': False, 'no_smearing': False, 'no_beam': False, 'theta_max_fwhm': 3.24, 'nproc': 3}
+  [d0] z=0.010  n_bin=5.18  (0 s)
+  [5d0] z=0.010  n_bin=0.683  (0 s)
+  [25d0] z=0.010  n_bin=0.0563  (0 s)
+  [d0] z=0.509  n_bin=0.0113  (1 s)
+  [5d0] z=0.509  n_bin=7.15  (1 s)
+  [25d0] z=0.509  n_bin=4.58  (1 s)
+  [5d0] z=1.008  n_bin=0.646  (2 s)
+  [25d0] z=1.008  n_bin=2.93  (2 s)
+  [5d0] z=1.507  n_bin=0.00786  (3 s)
+  [25d0] z=1.507  n_bin=2.68  (3 s)
+  [25d0] z=2.006  n_bin=0.363  (4 s)
+  [5d0] z=2.006  n_bin=1.08e-05  (4 s)
+  [25d0] z=2.505  n_bin=0.181  (4 s)
+  [25d0] z=3.004  n_bin=0.0231  (5 s)
+  [d0] done: 910 z-bins kept, 42 dropped (<10 detections in 100000 draws), 4038 beyond the LF; n_frb = 4968.57, dropped bins < 3.24e-10  (6 s)
+  [25d0] z=3.503  n_bin=0.00254  (6 s)
+  [5d0] z=2.505  n_bin=9.45e-10  (7 s)
+  [25d0] z=4.002  n_bin=0.000544  (7 s)
+  [25d0] z=4.501  n_bin=3.13e-05  (8 s)
+  [25d0] done: 4990 z-bins kept, 0 dropped (<10 detections in 100000 draws), 0 beyond the LF; n_frb = 7487.55, dropped bins < 0  (9 s)
+  [5d0] done: 2888 z-bins kept, 133 dropped (<10 detections in 100000 draws), 1969 beyond the LF; n_frb = 9973.17, dropped bins < 1e-11  (16 s)
+wrote /home/thsu/FRB_population/DM_distribution_3tel/dfa_sim_am2.csv (87880 rows), /home/thsu/FRB_population/DM_distribution_3tel/dfa_sim_am2_zbins.csv and /home/thsu/FRB_population/DM_distribution_3tel/dfa_sim_am2.json
+
++------------------ Job Report: 23895935 (COMPLETED) ------------------+
+| Memory (RAM)  No data available                                      |
+| CPU           [######              ] 31.5% average                   |
+| Time          [>                   ]  0.0% (0-00:00:37 / 1-00:00:00) |
+|                                                                      |
+| Lustre Filesystem:                                                   |
+|   Path    Total Read    Total Write      Total IOPS                  |
+|   ------  ------------  -------------  ------------                  |
+|   /apps   0 B           0 B                      1                   |
+|   OS      0 B           0 B                      2                   |
++----------------------------------------------------------------------+
